@@ -1,0 +1,35 @@
+{% doc %}
+  Renders editable shopping and favorites actions for a Hien collection card.
+{% enddoc %}
+{% assign product = closest.product %}
+{% if product != blank %}
+  <div class="hien-card-actions" {{ block.shopify_attributes }}>
+    {% if block.settings.label != blank %}
+      <a href="{{ product.url }}">{{ block.settings.label | escape }}</a>
+    {% endif %}
+    {% if block.settings.show_favorite and request.page_type == 'index' %}
+      <button
+        type="button"
+        data-hien-favorite
+        data-hien-url="{{ product.url | escape }}"
+        data-hien-title="{{ product.title | escape }}"
+        aria-label="{{ 'hien.save_product' | t: title: product.title | escape }}"
+        aria-pressed="false"
+      >
+        <span data-hien-heart aria-hidden="true">♡</span>
+      </button>
+    {% endif %}
+  </div>
+{% endif %}
+
+{% schema %}
+{
+  "name": "t:names.hien_card_actions",
+  "tag": null,
+  "settings": [
+    { "type": "text", "id": "label", "label": "t:settings.label", "default": "Shop Now" },
+    { "type": "checkbox", "id": "show_favorite", "label": "t:settings.hien_show_favorite", "default": true }
+  ],
+  "presets": [{ "name": "t:names.hien_card_actions" }]
+}
+{% endschema %}

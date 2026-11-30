@@ -1,0 +1,432 @@
+{% liquid
+  assign banner = section.settings
+  assign desktop_image = banner.image | default: banner.mobile_image
+  assign mobile_image = banner.mobile_image
+  assign image_loading = 'eager'
+  assign image_priority = 'auto'
+  if section.index == 1
+    assign image_priority = 'high'
+  elsif section.index > 2
+    assign image_loading = 'lazy'
+  endif
+  assign overlay_alpha = banner.overlay_opacity | divided_by: 100.0
+  assign overlay = banner.overlay_color | color_modify: 'alpha', overlay_alpha
+  assign mobile_widths = '360,540,720,960,1200' | split: ','
+%}
+
+<div
+  class="campaign-banner campaign-banner--{{ banner.width }} campaign-banner--{{ banner.overlay_style }}"
+  style="
+    --campaign-desktop-height: {{ banner.desktop_height }}px;
+    --campaign-mobile-height: {{ banner.mobile_height }}px;
+    --campaign-width: {{ banner.content_width }}px;
+    --campaign-padding: {{ banner.desktop_padding }}px;
+    --campaign-mobile-padding: {{ banner.mobile_padding }}px;
+    --campaign-gap: {{ banner.content_gap }}px;
+    --campaign-desktop-x: {{ banner.desktop_x }};
+    --campaign-desktop-y: {{ banner.desktop_y }};
+    --campaign-mobile-x: {{ banner.mobile_x }};
+    --campaign-mobile-y: {{ banner.mobile_y }};
+    --campaign-desktop-align: {{ banner.desktop_align }};
+    --campaign-mobile-align: {{ banner.mobile_align }};
+    --campaign-background: {{ banner.background_color }};
+    --campaign-text: {{ banner.text_color }};
+    --campaign-overlay: {{ overlay }};
+    --campaign-gradient: {{ banner.gradient_direction }};
+    --campaign-mobile-gradient: {% if banner.mobile_y == 'start' %}to bottom{% else %}to top{% endif %};
+    --campaign-mobile-focus: {{ mobile_image.presentation.focal_point | default: 'center' }};
+  "
+>
+  {% if desktop_image != blank or banner.use_default_image %}
+    <picture class="campaign-banner__media{% if mobile_image != blank %} campaign-banner__media--mobile-focus{% endif %}">
+      {% if mobile_image != blank and banner.image != blank %}
+        <source
+          media="(max-width: 749px)"
+          sizes="100vw"
+          srcset="
+            {%- for width in mobile_widths -%}
+              {%- assign candidate = width | plus: 0 | at_most: mobile_image.width -%}
+              {{ mobile_image | image_url: width: candidate }} {{ candidate }}w
+              {%- if candidate == mobile_image.width or forloop.last -%}{%- break -%}{%- endif -%},
+            {%- endfor -%}
+          "
+          width="{{ mobile_image.width }}"
+          height="{{ mobile_image.height }}"
+        >
+      {% endif %}
+      {% if desktop_image != blank %}
+        {{
+          desktop_image
+          | image_url: width: 2560
+          | image_tag:
+            widths: '375, 550, 750, 1100, 1500, 1920, 2560',
+            sizes: '100vw',
+            alt: banner.image_alt,
+            loading: image_loading,
+            fetchpriority: image_priority
+        }}
+      {% else %}
+        <source media="(max-width: 749px)" srcset="{{ 'winter-campaign-mobile.jpg' | asset_url }}">
+        <img
+          src="{{ 'winter-campaign.jpg' | asset_url }}"
+          width="1938"
+          height="811"
+          alt="{{ banner.image_alt | escape }}"
+          loading="{{ image_loading }}"
+          fetchpriority="{{ image_priority }}"
+        >
+      {% endif %}
+    </picture>
+  {% endif %}
+
+  <div class="campaign-banner__content">
+    {% for block in section.blocks %}
+      {% assign item = block.settings %}
+      {% case block.type %}
+        {% when 'eyebrow' %}
+          {% if item.text != blank %}
+            <p class="campaign-banner__eyebrow" {{ block.shopify_attributes }}>{{ item.text | escape }}</p>
+          {% endif %}
+        {% when 'heading' %}
+          {% if item.heading != blank %}
+            <{{ item.heading_tag }}
+              class="campaign-banner__heading{% if item.uppercase %} campaign-banner__heading--uppercase{% endif %}"
+              style="--campaign-desktop-heading: {{ item.desktop_size }}px; --campaign-mobile-heading: {{ item.mobile_size }}px"
+              {{ block.shopify_attributes }}
+            >
+              {{ item.heading }}
+            </{{ item.heading_tag }}>
+          {% endif %}
+        {% when 'description' %}
+          {% if item.text != blank %}
+            <div class="campaign-banner__description rte" {{ block.shopify_attributes }}>{{ item.text }}</div>
+          {% endif %}
+        {% when 'button' %}
+          {% if item.label != blank and item.link != blank %}
+            <a
+              class="campaign-banner__button campaign-banner__button--{{ item.style }}{% if item.full_width_mobile %} campaign-banner__button--full-mobile{% endif %}"
+              style="
+                --campaign-button-background: {{ item.background_color }};
+                {% if item.text_color != blank %}--campaign-button-text: {{ item.text_color }};{% endif %}
+                --campaign-button-radius: {{ item.radius }}px;
+              "
+              href="{{ item.link | escape }}"
+              {% if item.new_tab %}target="_blank" rel="noopener noreferrer"{% endif %}
+              {{ block.shopify_attributes }}
+            >{{ item.label | escape }}</a>
+          {% endif %}
+      {% endcase %}
+    {% endfor %}
+  </div>
+</div>
+
+{% stylesheet %}
+  .campaign-banner {
+    isolation: isolate;
+    position: relative;
+    display: grid;
+    justify-items: var(--campaign-desktop-x);
+    align-items: var(--campaign-desktop-y);
+    min-height: var(--campaign-desktop-height);
+    box-sizing: border-box;
+    padding: var(--campaign-padding);
+    color: var(--campaign-text);
+    background: var(--campaign-background);
+    text-align: var(--campaign-desktop-align);
+  }
+
+  .campaign-banner--page {
+    margin-inline: auto;
+    width: calc(100% - 2 * var(--page-margin, 20px));
+    max-width: var(--page-width, 1440px);
+  }
+
+  .campaign-banner__media,
+  .campaign-banner::before {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .campaign-banner__media {
+    z-index: -2;
+  }
+
+  .campaign-banner__media img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .campaign-banner::before {
+    content: '';
+    z-index: -1;
+  }
+
+  .campaign-banner--solid::before {
+    background: var(--campaign-overlay);
+  }
+
+  .campaign-banner--gradient::before {
+    background: linear-gradient(var(--campaign-gradient), var(--campaign-overlay), transparent 78%);
+  }
+
+  .campaign-banner__content {
+    display: grid;
+    gap: var(--campaign-gap);
+    width: min(100%, var(--campaign-width));
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .campaign-banner__eyebrow,
+  .campaign-banner__heading,
+  .campaign-banner__description {
+    margin: 0;
+    color: inherit;
+  }
+
+  .campaign-banner__eyebrow {
+    font-size: 0.875rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+  }
+
+  .campaign-banner__heading {
+    font-family: var(--font-heading--family, inherit);
+    font-size: min(var(--campaign-desktop-heading), max(2rem, 5vw));
+    line-height: 0.98;
+    letter-spacing: -0.045em;
+    font-weight: 750;
+    text-transform: none;
+    text-wrap: balance;
+  }
+
+  .campaign-banner__heading--uppercase {
+    text-transform: uppercase;
+  }
+
+  .campaign-banner__description > :first-child {
+    margin-block-start: 0;
+  }
+
+  .campaign-banner__description > :last-child {
+    margin-block-end: 0;
+  }
+
+  .campaign-banner__description a {
+    color: inherit;
+  }
+
+  .campaign-banner__button {
+    --campaign-button-foreground: var(--campaign-button-text, #102b45);
+    display: inline-grid;
+    place-items: center;
+    justify-self: var(--campaign-desktop-align);
+    box-sizing: border-box;
+    min-height: 48px;
+    max-width: 100%;
+    padding: 12px 28px;
+    border: 1px solid var(--campaign-button-background);
+    border-radius: var(--campaign-button-radius);
+    background: var(--campaign-button-background);
+    color: var(--campaign-button-foreground);
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .campaign-banner__button--outline {
+    --campaign-button-foreground: var(--campaign-button-text, var(--campaign-text));
+    background: transparent;
+    border-color: currentColor;
+  }
+
+  .campaign-banner__button:hover {
+    color: var(--campaign-button-foreground);
+    text-decoration: underline;
+  }
+
+  .campaign-banner__button:focus-visible {
+    outline: 2px solid var(--campaign-text);
+    outline-offset: 4px;
+  }
+
+  @media (max-width: 749px) {
+    .campaign-banner {
+      min-height: var(--campaign-mobile-height);
+      justify-items: var(--campaign-mobile-x);
+      align-items: var(--campaign-mobile-y);
+      padding: var(--campaign-mobile-padding);
+      text-align: var(--campaign-mobile-align);
+    }
+
+    .campaign-banner--gradient::before {
+      background: linear-gradient(var(--campaign-mobile-gradient), var(--campaign-overlay), transparent);
+    }
+
+    .campaign-banner__media--mobile-focus img {
+      object-position: var(--campaign-mobile-focus) !important;
+    }
+
+    .campaign-banner__heading {
+      font-size: var(--campaign-mobile-heading);
+    }
+
+    .campaign-banner__button {
+      justify-self: var(--campaign-mobile-align);
+    }
+
+    .campaign-banner__button--full-mobile {
+      justify-self: stretch;
+    }
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "Campaign banner",
+  "tag": "section",
+  "enabled_on": { "templates": ["index"] },
+  "settings": [
+    { "type": "header", "content": "Images" },
+    { "type": "image_picker", "id": "image", "label": "Desktop image" },
+    { "type": "image_picker", "id": "mobile_image", "label": "Mobile image" },
+    { "type": "text", "id": "image_alt", "label": "Image alt text", "info": "Leave empty for a decorative image." },
+    { "type": "checkbox", "id": "use_default_image", "label": "Show winter artwork when no image is selected", "default": true },
+    { "type": "header", "content": "Appearance" },
+    { "type": "color", "id": "background_color", "label": "Background color", "default": "#102b45" },
+    { "type": "color", "id": "text_color", "label": "Text color", "default": "#ffffff" },
+    {
+      "type": "select", "id": "overlay_style", "label": "Image overlay", "default": "gradient",
+      "options": [
+        { "value": "none", "label": "None" },
+        { "value": "solid", "label": "Solid" },
+        { "value": "gradient", "label": "Gradient" }
+      ]
+    },
+    { "type": "color", "id": "overlay_color", "label": "Overlay color", "default": "#081e32" },
+    { "type": "range", "id": "overlay_opacity", "label": "Overlay opacity", "min": 0, "max": 100, "step": 5, "unit": "%", "default": 90 },
+    {
+      "type": "select", "id": "gradient_direction", "label": "Desktop gradient direction", "default": "to right",
+      "options": [
+        { "value": "to right", "label": "Left to right" },
+        { "value": "to left", "label": "Right to left" },
+        { "value": "to top", "label": "Bottom to top" },
+        { "value": "to bottom", "label": "Top to bottom" }
+      ]
+    },
+    { "type": "header", "content": "Layout" },
+    {
+      "type": "select", "id": "width", "label": "Banner width", "default": "full",
+      "options": [
+        { "value": "full", "label": "Full width" },
+        { "value": "page", "label": "Page width" }
+      ]
+    },
+    { "type": "range", "id": "content_width", "label": "Maximum content width", "min": 240, "max": 800, "step": 10, "unit": "px", "default": 520 },
+    { "type": "range", "id": "content_gap", "label": "Space between blocks", "min": 0, "max": 48, "step": 2, "unit": "px", "default": 16 },
+    { "type": "header", "content": "Desktop" },
+    { "type": "range", "id": "desktop_height", "label": "Minimum height", "min": 280, "max": 900, "step": 10, "unit": "px", "default": 600 },
+    { "type": "range", "id": "desktop_padding", "label": "Inner padding", "min": 0, "max": 120, "step": 4, "unit": "px", "default": 48 },
+    {
+      "type": "select", "id": "desktop_x", "label": "Horizontal position", "default": "start",
+      "options": [
+        { "value": "start", "label": "Start" },
+        { "value": "center", "label": "Center" },
+        { "value": "end", "label": "End" }
+      ]
+    },
+    {
+      "type": "select", "id": "desktop_y", "label": "Vertical position", "default": "end",
+      "options": [
+        { "value": "start", "label": "Top" },
+        { "value": "center", "label": "Middle" },
+        { "value": "end", "label": "Bottom" }
+      ]
+    },
+    { "type": "text_alignment", "id": "desktop_align", "label": "Text alignment", "default": "left" },
+    { "type": "header", "content": "Mobile" },
+    { "type": "range", "id": "mobile_height", "label": "Minimum height", "min": 300, "max": 800, "step": 10, "unit": "px", "default": 520 },
+    { "type": "range", "id": "mobile_padding", "label": "Inner padding", "min": 0, "max": 64, "step": 2, "unit": "px", "default": 24 },
+    {
+      "type": "select", "id": "mobile_x", "label": "Horizontal position", "default": "start",
+      "options": [
+        { "value": "start", "label": "Start" },
+        { "value": "center", "label": "Center" },
+        { "value": "end", "label": "End" }
+      ]
+    },
+    {
+      "type": "select", "id": "mobile_y", "label": "Vertical position", "default": "end",
+      "options": [
+        { "value": "start", "label": "Top" },
+        { "value": "center", "label": "Middle" },
+        { "value": "end", "label": "Bottom" }
+      ]
+    },
+    { "type": "text_alignment", "id": "mobile_align", "label": "Text alignment", "default": "left" }
+  ],
+  "blocks": [
+    {
+      "type": "eyebrow", "name": "Eyebrow", "limit": 1,
+      "settings": [
+        { "type": "text", "id": "text", "label": "Text", "default": "The winter edit" }
+      ]
+    },
+    {
+      "type": "heading", "name": "Heading", "limit": 1,
+      "settings": [
+        { "type": "inline_richtext", "id": "heading", "label": "Heading", "default": "Move through winter" },
+        {
+          "type": "select", "id": "heading_tag", "label": "Heading level", "default": "h2",
+          "options": [
+            { "value": "h1", "label": "H1" },
+            { "value": "h2", "label": "H2" },
+            { "value": "h3", "label": "H3" }
+          ]
+        },
+        { "type": "checkbox", "id": "uppercase", "label": "Uppercase", "default": true },
+        { "type": "range", "id": "desktop_size", "label": "Desktop font size", "min": 32, "max": 96, "step": 2, "unit": "px", "default": 56 },
+        { "type": "range", "id": "mobile_size", "label": "Mobile font size", "min": 22, "max": 64, "step": 2, "unit": "px", "default": 42 }
+      ]
+    },
+    {
+      "type": "description", "name": "Description", "limit": 1,
+      "settings": [
+        { "type": "richtext", "id": "text", "label": "Description", "default": "<p>Find gifts for early starts, hard sessions, and everything in between.</p>" }
+      ]
+    },
+    {
+      "type": "button", "name": "Button", "limit": 2,
+      "settings": [
+        { "type": "text", "id": "label", "label": "Button label", "default": "Shop the winter edit" },
+        { "type": "url", "id": "link", "label": "Button link" },
+        { "type": "checkbox", "id": "new_tab", "label": "Open in a new tab", "default": false },
+        {
+          "type": "select", "id": "style", "label": "Style", "default": "solid",
+          "options": [
+            { "value": "solid", "label": "Solid" },
+            { "value": "outline", "label": "Outline" }
+          ]
+        },
+        { "type": "color", "id": "background_color", "label": "Button background", "default": "#f2f6fb" },
+        { "type": "color", "id": "text_color", "label": "Button text" },
+        { "type": "range", "id": "radius", "label": "Corner radius", "min": 0, "max": 32, "step": 1, "unit": "px", "default": 0 },
+        { "type": "checkbox", "id": "full_width_mobile", "label": "Full width on mobile", "default": false }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Campaign banner",
+      "blocks": [
+        { "type": "eyebrow" },
+        { "type": "heading" },
+        { "type": "description" },
+        { "type": "button", "settings": { "link": "shopify://collections/all" } }
+      ]
+    }
+  ]
+}
+{% endschema %}

@@ -1,0 +1,41 @@
+{% doc %}
+  Displays the homepage favorites dialog and its floating trigger.
+{% enddoc %}
+{% if block.settings.enabled %}
+  <hien-favorites
+    data-save="{{ 'hien.save_product' | t: title: '__TITLE__' | escape }}"
+    data-remove="{{ 'hien.remove_product' | t: title: '__TITLE__' | escape }}"
+    style="--hien-heart-background: {{ block.settings.background }}; --hien-heart-color: {{ block.settings.foreground }};"
+    {{ block.shopify_attributes }}
+  >
+    <button type="button" class="hien-favorites__open" aria-haspopup="dialog" aria-label="{{ block.settings.heading | escape }}">
+      <span aria-hidden="true">♥</span>
+    </button>
+    <dialog class="hien-favorites__dialog" aria-labelledby="HienFavoritesTitle-{{ block.id }}">
+      <div class="hien-favorites__header">
+        <h2 id="HienFavoritesTitle-{{ block.id }}">{{ block.settings.heading | escape }}</h2>
+        <form method="dialog">
+          <button type="submit" aria-label="{{ 'accessibility.close_dialog' | t }}"><span aria-hidden="true">×</span></button>
+        </form>
+      </div>
+      <p data-hien-empty>{{ block.settings.empty_text | escape }}</p>
+      <ul data-hien-saved></ul>
+      <p class="visually-hidden" role="status" data-hien-count></p>
+    </dialog>
+  </hien-favorites>
+{% endif %}
+
+{% schema %}
+{
+  "name": "t:names.hien_favorites",
+  "tag": null,
+  "settings": [
+    { "type": "checkbox", "id": "enabled", "label": "t:settings.hien_show_favorite", "default": true },
+    { "type": "text", "id": "heading", "label": "t:settings.heading", "default": "Favorites" },
+    { "type": "text", "id": "empty_text", "label": "t:settings.hien_empty_text", "default": "Save products to find them here later." },
+    { "type": "color", "id": "background", "label": "t:settings.hien_campaign_background", "default": "#101722" },
+    { "type": "color", "id": "foreground", "label": "t:settings.hien_campaign_text", "default": "#ffffff" }
+  ],
+  "presets": [{ "name": "t:names.hien_favorites" }]
+}
+{% endschema %}
